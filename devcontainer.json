@@ -1,0 +1,10 @@
+{
+  "name": "UPSC Smart Notes",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y tesseract-ocr && pip install -r requirements.txt && cp -n .env.example .env || true",
+  "postAttachCommand": "uvicorn app.main:app --host 0.0.0.0 --port 8000",
+  "forwardPorts": [8000],
+  "portsAttributes": {"8000": {"label": "UPSC Smart Notes", "onAutoForward": "openBrowser"}},
+  "secrets": {"GEMINI_API_KEY": {"description": "Free key from https://aistudio.google.com/apikey"}},
+  "containerEnv": {"AI_PROVIDER": "gemini"}
+}

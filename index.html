@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UPSC Smart Notes</title>
+<style>
+:root{--navy:#14213d;--blue:#4a7fd4;--soft:#eaf1fc;--grey:#f4f5f7;--line:#e2e5ea;--mut:#6b7280}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,Segoe UI,sans-serif;color:var(--navy);background:#fff;display:flex;min-height:100vh}
+nav{width:230px;background:var(--grey);border-right:1px solid var(--line);padding:16px 10px;position:sticky;top:0;height:100vh;overflow:auto;flex-shrink:0}
+nav h1{font-size:17px;margin:0 8px 14px}nav a{display:block;padding:8px 12px;border-radius:10px;color:var(--navy);text-decoration:none;cursor:pointer}
+nav a:hover{background:#e8ebf0}nav a.on{background:var(--soft);color:var(--blue);font-weight:600}
+main{flex:1;padding:24px;max-width:980px;min-width:0}#menu{display:none}
+h2{margin:0 0 16px;font-size:21px}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.stat b{font-size:26px;display:block}.stat span,.mut{color:var(--mut);font-size:13px}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;color:var(--navy);background:#fff}
+textarea{min-height:70px;resize:vertical}label{display:block;font-size:12px;color:var(--mut);margin:10px 0 3px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+button{padding:8px 14px;border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:10px;cursor:pointer;font:inherit}
+button.p{background:var(--blue);border-color:var(--blue);color:#fff}button.d{color:#b42318}button:disabled{opacity:.5}
+.chip{display:inline-block;background:var(--soft);color:var(--blue);border-radius:20px;padding:1px 9px;font-size:12px;margin:0 4px 4px 0}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.acts button{padding:4px 10px;font-size:13px}.on-b{background:var(--soft);border-color:var(--blue)}
+.toast{position:fixed;bottom:18px;right:18px;background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;z-index:9}.toast.err{background:#b42318}
+.warn{background:#fff7e6;border:1px solid #f5d79e;padding:10px 12px;border-radius:10px;margin-bottom:12px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:s 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}mark{background:#fff0a8}.pv h4{margin:12px 0 2px;color:var(--blue)}.pv{white-space:pre-wrap}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.bar>*{flex:1;min-width:130px}
+@media(max-width:760px){body{display:block}nav{position:fixed;z-index:5;left:-240px;transition:left .2s}nav.open{left:0}
+#menu{display:block;position:sticky;top:0;background:#fff;padding:10px 14px;border-bottom:1px solid var(--line);z-index:4}main{padding:14px}}
+</style></head><body>
+<div id="menu"><button onclick="document.querySelector('nav').classList.toggle('open')">☰ Menu</button></div>
+<nav><h1>📓 UPSC Smart Notes</h1><div id="links"></div></nav>
+<main id="main"></main>
+<script>
+const NAV=[["dashboard","Dashboard"],["newspaper","Newspaper Notes"],["upload","Upload Images / PDF"],["notes","All Notes"],
+["gs1","GS Paper I"],["gs2","GS Paper II"],["gs3","GS Paper III"],["gs4","GS Paper IV"],["tn","Tamil Nadu Current Affairs"],
+["revision","Revision Centre"],["bookmarks","Bookmarks"],["settings","Settings"]];
+const GSMAP={gs1:"GS I",gs2:"GS II",gs3:"GS III",gs4:"GS IV"};
+const SEC={summary:"Brief Summary",why_in_news:"Why in News?",background:"Background",key_facts:"Key Facts",upsc_relevance:"UPSC Relevance",
+prelims:"Prelims Pointers",mains:"Mains Pointers",advantages_challenges:"Advantages & Challenges",government_initiatives:"Government Initiatives",
+way_forward:"Way Forward",keywords:"Keywords"};
+let TAX={subjects:[]},$=s=>document.querySelector(s),main=$("#main");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function fmt(t){return esc(t).replace(/==(.+?)==/g,"<mark>$1</mark>").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")}
+async function api(p,o={}){const r=await fetch("/api"+p,o);let d={};try{d=await r.json()}catch{}
+ if(!r.ok)throw new Error(d.detail||("Request failed ("+r.status+")"));return d}
+const J=(m,b)=>({method:m,headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+function toast(m,err){const t=document.createElement("div");t.className="toast"+(err?" err":"");t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),err?5000:2200)}
+async function busy(btn,txt,fn){const o=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="spin"></span>'+txt;
+ try{return await fn()}catch(e){toast(e.message,1)}finally{btn.disabled=false;btn.innerHTML=o}}
+const subjOpts=sel=>TAX.subjects.map(s=>`<option ${s.name===sel?"selected":""}>${esc(s.name)}</option>`).join("");
+
+function nav(){const h=location.hash.slice(1)||"dashboard";$("#links").innerHTML=NAV.map(([k,l])=>`<a href="#${k}" class="${k===h?"on":""}">${l}</a>`).join("");
+ document.querySelector("nav").classList.remove("open");(VIEWS[h]||VIEWS.dashboard)(h)}
+
+const VIEWS={
+async dashboard(){const d=await api("/dashboard");
+ main.innerHTML=`<h2>Dashboard</h2><div class="acts" style="margin:0 0 14px"><button class="p" onclick="location.hash='newspaper'">+ Quick Add Note</button><button onclick="location.hash='upload'">Upload Newspaper Image</button></div>
+ <div class="grid"><div class="card stat"><b>${d.total}</b><span>Total notes</span></div><div class="card stat"><b>${d.today}</b><span>Today's newspaper notes</span></div>
+ <div class="card stat"><b>${d.pending_revision}</b><span>Pending revision</span></div></div>
+ <div class="card"><b>Daily summary</b><p class="mut" style="margin:4px 0 0">${d.today?`You added ${d.today} note(s) today.`:"No notes yet today."} ${d.pending_revision?`${d.pending_revision} note(s) are due for revision.`:"Nothing due for revision."}</p></div>
+ <div class="card"><b>Subject-wise notes</b><div style="margin-top:8px">${d.by_subject.map(s=>`<span class="chip">${esc(s.subject)}: ${s.n}</span>`).join("")||'<span class="mut">No notes yet.</span>'}</div></div>
+ <h3>Recently added</h3><div id="list"></div>`;renderList(d.recent,$("#list"))},
+
+newspaper(){main.innerHTML=`<h2>Newspaper Notes</h2><div class="card"><div class="row">
+ <div><label>Newspaper</label><input id="np" list="nps" value="The Hindu"><datalist id="nps"><option>The Hindu<option>Indian Express<option>Times of India<option>Livemint<option>PIB</datalist></div>
+ <div><label>Publication date</label><input id="dt" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+ <div><label>UPSC subject</label><select id="sj"><option value="">Let AI suggest</option>${subjOpts()}</select></div></div>
+ <label>Headline</label><input id="hl"><label>Article URL (optional)</label><input id="ur">
+ <label>Article content</label><textarea id="tx" style="min-height:220px" placeholder="Paste the article here..."></textarea>
+ <div class="acts"><button class="p" id="go">Generate UPSC Notes</button></div></div><div id="out"></div>`;
+ $("#go").onclick=e=>generate(e.target,{text:$("#tx").value,newspaper:$("#np").value,pub_date:$("#dt").value,headline:$("#hl").value,url:$("#ur").value,subject:$("#sj").value})},
+
+upload(){main.innerHTML=`<h2>Upload Images / PDF</h2><div class="card"><p class="mut" style="margin-top:0">Newspaper clippings, scanned pages, handwritten notes or book pages (JPG, PNG, PDF).</p>
+ <input type="file" id="fl" accept=".jpg,.jpeg,.png,.pdf"><div class="acts"><button class="p" id="ocr">Extract Text</button></div></div>
+ <div id="ex"></div><div id="out"></div>`;
+ $("#ocr").onclick=e=>{const f=$("#fl").files[0];if(!f)return toast("Choose a file first.",1);
+  busy(e.target,"Reading file...",async()=>{const fd=new FormData();fd.append("file",f);const d=await api("/upload",{method:"POST",body:fd});
+   $("#ex").innerHTML=`<div class="warn">${esc(d.warning)} (${d.pages} page${d.pages>1?"s":""})</div><div class="card"><label>Extracted text - correct any mistakes, mark unreadable parts as [unclear]</label>
+   <textarea id="tx" style="min-height:240px">${esc(d.text)}</textarea><div class="row"><div><label>Newspaper</label><input id="np"></div><div><label>Date</label><input id="dt" type="date"></div>
+   <div><label>Subject</label><select id="sj"><option value="">Let AI suggest</option>${subjOpts()}</select></div></div><div class="acts"><button class="p" id="go">Generate UPSC Notes</button></div></div>`;
+   $("#go").onclick=e2=>generate(e2.target,{text:$("#tx").value,newspaper:$("#np").value,pub_date:$("#dt").value,headline:"",url:"",subject:$("#sj").value})})}},
+
+notes(){listView("All Notes",{})},gs1(h){listView("GS Paper I",{gs:GSMAP[h]})},gs2(h){listView("GS Paper II",{gs:GSMAP[h]})},
+gs3(h){listView("GS Paper III",{gs:GSMAP[h]})},gs4(h){listView("GS Paper IV",{gs:GSMAP[h]})},
+tn(){listView("Tamil Nadu Current Affairs",{view:"tn"})},bookmarks(){listView("Bookmarks",{view:"bookmarks"})},
+revision(){listView("Revision Centre",{view:"revision"},true)},
+
+async settings(){const h=await api("/health");main.innerHTML=`<h2>Settings</h2><div class="card"><b>AI engine (Ollama)</b><p>${h.ollama?"🟢":"🔴"} ${esc(h.message)}<br><span class="mut">Model: ${esc(h.model)}${h.models.length?" · installed: "+esc(h.models.join(", ")):""}</span></p>
+ <b>OCR (Tesseract)</b><p>${h.tesseract?"🟢 version "+esc(h.tesseract):"🔴 Not installed - image upload will not work"}</p>
+ <p class="mut">Change the model or paths in the <code>.env</code> file, then restart the server.</p></div>`}};
+
+async function generate(btn,body){if(body.text.trim().length<40)return toast("Please add the article text first.",1);
+ await busy(btn,"Generating notes (may take a minute)...",async()=>{const d=await api("/generate",J("POST",body));
+  const out=$("#out");out.innerHTML="<h3>Review, edit and save</h3>";
+  d.notes.forEach(n=>{if(n.low_relevance)out.insertAdjacentHTML("beforeend",'<div class="warn">Low UPSC Relevance – This article may not require detailed preparation.</div>');out.append(editor(n))})})}
+
+function editor(n){const el=document.createElement("div");el.className="card";let t;
+ el.innerHTML=`<div class="row"><div><label>Headline</label><input data-k="title"></div><div><label>Newspaper</label><input data-k="newspaper"></div>
+ <div><label>Date</label><input type="date" data-k="pub_date"></div><div><label>URL</label><input data-k="url"></div>
+ <div><label>Subject</label><select data-k="subject">${subjOpts(n.subject)}</select></div><div><label>Subtopic</label><input data-k="subtopic"></div>
+ <div><label>GS paper</label><select data-k="gs_paper">${["","GS I","GS II","GS III","GS IV"].map(g=>`<option ${g===n.gs_paper?"selected":""} value="${g}">${g||"Other / none"}</option>`).join("")}</select></div>
+ <div><label>Prelims / Mains</label><select data-k="category">${["Both","Prelims","Mains"].map(g=>`<option ${g===n.category?"selected":""}>${g}</option>`).join("")}</select></div></div>
+ <label>Syllabus connection</label><input data-k="syllabus">
+ ${Object.entries(SEC).map(([k,l])=>`<label>${l}</label><textarea data-c="${k}"></textarea>`).join("")}
+ <label>Tags (comma separated)</label><input data-k="tags"><label>Personal observations</label><textarea data-k="personal"></textarea>
+ <p class="mut">Tip: use <code>==highlight==</code>, <code>**bold**</code>, <code># heading</code> and <code>- bullets</code>. Saved notes auto-save.</p>
+ <div class="acts"><button class="p" data-a="save">${n.id?"Saved ✓":"Save note"}</button><button data-a="pv">Preview</button>${n.id?'<button class="d" data-a="del">Delete</button>':""}</div><div class="pv" hidden></div>`;
+ el.querySelectorAll("[data-k]").forEach(i=>i.value=n[i.dataset.k]??"");el.querySelectorAll("[data-c]").forEach(i=>i.value=n.content?.[i.dataset.c]??"");
+ const collect=()=>{const o={content:{}};el.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value);el.querySelectorAll("[data-c]").forEach(i=>o.content[i.dataset.c]=i.value);return o};
+ const save=async(quiet)=>{try{const o=collect();const r=n.id?await api("/notes/"+n.id,J("PUT",o)):await api("/notes",J("POST",o));
+  const first=!n.id;n.id=r.id;el.querySelector('[data-a=save]').textContent="Saved ✓";if(!quiet||first)toast("Note saved");if(first&&!el.querySelector('[data-a=del]'))el.querySelector(".acts").insertAdjacentHTML("beforeend",'<button class="d" data-a="del">Delete</button>')}catch(e){toast(e.message,1)}};
+ el.oninput=()=>{el.querySelector('[data-a=save]').textContent="Save note";if(n.id){clearTimeout(t);t=setTimeout(()=>save(true),900)}};
+ el.onclick=async e=>{const a=e.target.dataset.a;if(a==="save")save();
+  if(a==="pv"){const p=el.querySelector(".pv");p.hidden=!p.hidden;const o=collect();p.innerHTML=`<h3>${esc(o.title)}</h3>`+Object.entries(SEC).filter(([k])=>o.content[k]).map(([k,l])=>`<h4>${l}</h4>${fmt(o.content[k])}`).join("")+(o.personal?`<h4>My observations</h4>${fmt(o.personal)}`:"")}
+  if(a==="del"&&confirm("Delete this note permanently?")){try{await api("/notes/"+n.id,{method:"DELETE"});el.remove();toast("Note deleted")}catch(er){toast(er.message,1)}}};
+ return el}
+
+async function listView(title,base,rev){
+ main.innerHTML=`<h2>${title}</h2><div class="bar"><input id="q" placeholder="Search headline, keyword, tag, GS paper..."><select id="sj"><option value="">All subjects</option>${subjOpts()}</select>
+ <select id="ct"><option value="">Prelims + Mains</option><option>Prelims</option><option>Mains</option></select><input type="date" id="d1" title="From"><input type="date" id="d2" title="To"></div>
+ ${rev?'<div class="bar"><select id="vw"><option value="revision">All in revision</option><option value="due">Due today</option><option value="recent_revised">Recently revised</option></select></div>':""}<div id="list"></div>`;
+ const run=async()=>{const p=new URLSearchParams({...base,q:$("#q").value,subject:$("#sj").value,category:$("#ct").value,date_from:$("#d1").value,date_to:$("#d2").value});
+  if(rev)p.set("view",$("#vw").value);try{renderList(await api("/notes?"+p),$("#list"),rev)}catch(e){toast(e.message,1)}};
+ let t;main.querySelectorAll("input,select").forEach(i=>i.oninput=i.onchange=()=>{clearTimeout(t);t=setTimeout(run,250)});run()}
+
+function renderList(notes,box,rev){box.innerHTML=notes.length?"":'<p class="mut">No notes found.</p>';
+ notes.forEach(n=>{const c=document.createElement("div");c.className="card";
+  const draw=()=>{c.innerHTML=`<b>${esc(n.title)}</b><div class="mut">${esc(n.newspaper)} ${esc(n.pub_date)}</div>
+  <div style="margin-top:6px"><span class="chip">${esc(n.subject)}</span><span class="chip">${esc(n.subtopic)}</span>${n.gs_paper?`<span class="chip">${n.gs_paper}</span>`:""}<span class="chip">${n.category}</span>
+  ${n.in_revision?`<span class="chip">Review: ${n.next_review}</span>`:""}</div><p class="mut" style="margin:6px 0 0">${esc((n.content.summary||"").slice(0,220))}</p>
+  <div class="acts"><button data-a="open">Open / Edit</button><button data-a="read" class="${n.is_read?"on-b":""}">${n.is_read?"✓ Read":"Mark read"}</button>
+  <button data-a="important" class="${n.important?"on-b":""}">★ Important</button><button data-a="bookmark" class="${n.bookmarked?"on-b":""}">🔖 Bookmark</button>
+  <button data-a="revision" class="${n.in_revision?"on-b":""}">${n.in_revision?"In revision":"Add to revision"}</button>${n.in_revision?'<button data-a="revised" class="p">Revised ✓</button>':""}</div>`};
+  draw();c.onclick=async e=>{const a=e.target.dataset.a;if(!a)return;
+   if(a==="open"){c.innerHTML="";c.className="";c.append(editor(n));return}
+   try{n=await api(`/notes/${n.id}/action/${a}`,{method:"POST"});draw();if(a==="revised")toast("Next review: "+n.next_review)}catch(er){toast(er.message,1)}};
+  box.append(c)})}
+
+window.onhashchange=nav;api("/taxonomy").then(t=>{TAX=t;nav()}).catch(e=>toast(e.message,1));
+</script></body></html>
